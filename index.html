@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>24味声 · 声音测味</title>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600;700;900&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+        :root {
+            --bg: #faf7f2;
+            --card: #ffffff;
+            --text: #3d3226;
+            --text-light: #8b7b6b;
+            --accent: #c47b4a;
+            --accent2: #8b5e3c;
+            --gold: #d4a574;
+            --warm: #f5ebe0;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            margin: 0;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 背景粒子 */
+        #particlesCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.5;
+        }
+
+        .main-container {
+            position: relative;
+            z-index: 1;
+            max-width: 520px;
+            margin: 0 auto;
+            padding: 24px 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* 卡片 */
+        .card {
+            background: rgba(255, 255, 255, 0.75);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 24px;
+            border: 1px solid rgba(180, 150, 120, 0.2);
+            box-shadow: 0 8px 32px rgba(60, 30, 10, 0.06), 0 2px 8px rgba(60, 30, 10, 0.04);
+            padding: 32px 28px;
+            width: 100%;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* 页面切换动画 */
+        .page {
+            display: none;
+            width: 100%;
+            animation: fadeSlideIn 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .page.active {
+            display: block;
+        }
+
+        @keyframes fadeSlideIn {
+            from {
+                opacity: 0;
+                transform: translateY(24px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.06);
+            }
+        }
+        @keyframes pulseRing {
+            0% {
+                box-shadow: 0 0 0 0 rgba(196, 123, 74, 0.4);
+            }
+            100% {
+                box-shadow: 0 0 0 28px rgba(196, 123, 74, 0);
+            }
+        }
+        @keyframes float {
+            0%,
+            100% {
+                transform: translateY(0);
+            }
+            50% {
+                transform: translateY(-12px);
+            }
+        }
+        @keyframes shimmer {
+            0% {
+                background-position: -200% center;
+            }
+            100% {
+                background-position: 200% center;
+            }
+        }
+        @keyframes spinSlow {
+            from {
+                transform: rotate(0deg);
+            }
+            to {
+                transform: rotate(360deg);
+            }
+        }
+        @keyframes breathe {
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.7;
+            }
+            50% {
+                transform: scale(1.15);
+                opacity: 1;
+            }
+        }
+        @keyframes confettiFall {
+            0% {
+                transform: translateY(-100%) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(110vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+        @keyframes scaleIn {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* 录音按钮 */
+        .record-btn {
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            border: 3px solid rgba(196, 123, 74, 0.3);
+            background: linear-gradient(145deg, #ffffff, #f5ebe0);
+            cursor: pointer;
+            position: relative;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 30px rgba(139, 94, 60, 0.15);
+        }
+        .record-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 12px 40px rgba(139, 94, 60, 0.25);
+        }
+        .record-btn:active {
+            transform: scale(0.95);
+        }
+        .record-btn.recording {
+            animation: pulseRing 1.6s infinite;
+            border-color: #e05a3a;
+            background: linear-gradient(145deg, #fff5f2, #ffe8e0);
+        }
+        .record-btn .icon-mic {
+            font-size: 48px;
+            transition: all 0.3s ease;
+        }
+        .record-btn.recording .icon-mic {
+            animation: breathe 1.2s infinite;
+        }
+
+        /* 波形条 */
+        .waveform {
+            display: flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 40px;
+            justify-content: center;
+        }
+        .waveform .bar {
+            width: 4px;
+            border-radius: 2px;
+            background: var(--accent);
+            transition: height 0.08s ease;
+            min-height: 4px;
+        }
+
+        /* 进度条 */
+        .progress-bar {
+            height: 4px;
+            border-radius: 2px;
+            background: #e8ddd0;
+            overflow: hidden;
+        }
+        .progress-bar .fill {
+            height: 100%;
+            border-radius: 2px;
+            background: linear-gradient(90deg, var(--accent), var(--accent2), var(--gold));
+            background-size: 200% 100%;
+            animation: shimmer 2s infinite linear;
+            transition: width 0.3s ease;
+        }
+
+        /* 结果卡片 */
+        .result-icon {
+            font-size: 80px;
+            animation: float 3s ease-in-out infinite;
+        }
+        .tag {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            margin: 3px;
+            letter-spacing: 0.5px;
+        }
+        .tag-warm {
+            background: #fef3e4;
+            color: #b87230;
+        }
+        .tag-cold {
+            background: #eef5fb;
+            color: #4a7ca5;
+        }
+        .tag-mixed {
+            background: #f3f0ea;
+            color: #6b5e4a;
+        }
+
+        /* 开始提示文字渐变 */
+        .title-gradient {
+            background: linear-gradient(135deg, #8b5e3c, #c47b4a, #d4a574);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        /* 结果页飘落 */
+        .confetti {
+            position: fixed;
+            pointer-events: none;
+            z-index: 100;
+            animation: confettiFall 4s ease-in forwards;
+            font-size: 24px;
+        }
+
+        /* 响应式 */
+        @media (max-width: 480px) {
+            .card {
+                padding: 24px 18px;
+                border-radius: 20px;
+            }
+            .record-btn {
+                width: 110px;
+                height: 110px;
+            }
+            .record-btn .icon-mic {
+                font-size: 38px;
+            }
+            .result-icon {
+                font-size: 60px;
+            }
+          .disclaimer {
+                top: 8px;
+                right: 8px;
+                font-size: 9px;
+                padding: 4px 8px;
+                max-width: 160px;
+           }
+
+        }
+          .disclaimer {
+                position: fixed;
+                top: 12px;
+                right: 12px;
+                font-size: 10px;
+                color: #666;
+                background: rgba(255, 255, 255, 0.85);
+                backdrop-filter: blur(4px);
+                -webkit-backdrop-filter: blur(4px);
+                padding: 6px 10px;
+                border-radius: 12px;
+                border: 1px solid rgba(120, 160, 120, 0.2);
+                z-index: 999;
+                max-width: 200px;
+                text-align: center;
+                line-height: 1.3;
+                opacity: 0.8;
+                transition: opacity 0.3s;
+}
+          .disclaimer:hover {
+                opacity: 1;
+}
+    </style>
+</head>
+<body>
+    <div class="disclaimer">
+        注：该测试仅供娱乐
+    </div>
+
+    <!-- 背景粒子画布 -->
+    <canvas id="particlesCanvas"></canvas>
+
+    <!-- 主容器 -->
+    <div class="main-container">
+
+        <!-- ========== 第1页：首页 ========== -->
+        <div class="page active" id="pageHome">
+            <div class="card text-center">
+                <div style="font-size:56px;margin-bottom:8px;">🎤</div>
+                <h1 class="title-gradient" style="font-family:'Noto Serif SC',serif;font-size:32px;font-weight:900;margin:8px 0;">
+                    24味声
+                </h1>
+                <p style="color:var(--text-light);font-size:15px;margin-bottom:8px;line-height:1.6;">
+                    用你的声音，发现你的<span style="font-weight:600;color:var(--accent);">味道人格</span>
+                </p>
+                <p style="color:var(--text-light);font-size:12px;margin-bottom:24px;opacity:0.7;">
+                    朗读一段诗文 · 匹配专属气味
+                </p>
+
+                <!-- 小图鉴预览 -->
+                <div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:28px;">
+                    <span style="font-size:22px;" title="雨后泥土">🌧️</span>
+                    <span style="font-size:22px;" title="晒过的被子">☀️</span>
+                    <span style="font-size:22px;" title="旧书纸张">📖</span>
+                    <span style="font-size:22px;" title="青草味">🌿</span>
+                    <span style="font-size:22px;" title="柠檬气泡水">🍋</span>
+                    <span style="font-size:22px;" title="咖啡豆">☕</span>
+                    <span style="font-size:22px;" title="初雪">❄️</span>
+                    <span style="font-size:22px;" title="猫咖">🐱</span>
+                    <span style="font-size:22px;" title="篝火">🔥</span>
+                    <span style="font-size:22px;" title="橘子">🍊</span>
+                    <span style="font-size:22px;" title="香火">🛕</span>
+                    <span style="font-size:22px;" title="操场">🏃</span>
+                </div>
+
+                <button onclick="goToRecord()"
+                style="background:linear-gradient(135deg,#c47b4a,#8b5e3c);color:#fff;border:none;padding:14px 48px;border-radius:30px;font-size:17px;font-weight:600;cursor:pointer;letter-spacing:1px;box-shadow:0 6px 24px rgba(139,94,60,0.3);transition:all 0.3s;"
+                onmouseover="this.style.transform='translateY(-2px)';this.style.boxShadow='0 10px 32px rgba(139,94,60,0.4)'"
+                onmouseout="this.style.transform='translateY(0)';this.style.boxShadow='0 6px 24px rgba(139,94,60,0.3)'">
+                开始测试
+            </button>
+            <p style="font-size:11px;color:var(--text-light);margin-top:14px;opacity:0.6;">
+                需要麦克风权限 · 全程本地分析
+            </p>
+        </div>
+    </div>
+
+    <!-- ========== 第2页：录音页 ========== -->
+    <div class="page" id="pageRecord">
+        <div class="card">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+                <button onclick="goHome()"
+                style="background:none;border:none;font-size:22px;cursor:pointer;padding:4px 8px;border-radius:8px;color:var(--text-light);">
+                ←
+            </button>
+            <span style="font-size:13px;color:var(--text-light);">录制你的声音</span>
+            <div style="width:32px;"></div>
+        </div>
+
+        <!-- 朗读文本卡片 -->
+        <div id="testTextCard"
+        style="background:linear-gradient(135deg,#fdfaf5,#f8f0e5);border-radius:16px;padding:22px 18px;text-align:center;margin-bottom:24px;border:1px dashed rgba(180,150,120,0.3);">
+        <div style="font-size:12px;color:var(--text-light);margin-bottom:10px;letter-spacing:1px;">
+            📜 请朗读以下诗文
+        </div>
+        <div id="testTextContent"
+        style="font-family:'Noto Serif SC',serif;font-size:18px;line-height:2;color:var(--text);font-weight:500;letter-spacing:1px;">
+        加载中...
+    </div>
+    <div id="testTextAuthor"
+    style="font-size:11px;color:var(--text-light);margin-top:8px;opacity:0.7;">
+</div>
+</div>
+
+<!-- 录音按钮区 -->
+<div style="display:flex;flex-direction:column;align-items:center;gap:16px;">
+    <button id="recordButton" class="record-btn" onclick="toggleRecording()"
+    title="点击开始录音">
+    <span class="icon-mic">🎙️</span>
+</button>
+<div id="recordHint" style="font-size:13px;color:var(--text-light);">
+    点击开始录音
+</div>
+</div>
+
+<!-- 波形 -->
+<div id="waveformContainer" class="waveform" style="margin-top:16px;display:none;">
+</div>
+
+<!-- 计时 -->
+<div id="timerDisplay" style="text-align:center;font-size:14px;color:var(--accent);margin-top:8px;display:none;">
+    00:00
+</div>
+
+<!-- 操作按钮 -->
+<div id="actionButtons" style="display:none;text-align:center;margin-top:18px;">
+    <button onclick="startAnalysis()"
+    style="background:linear-gradient(135deg,#c47b4a,#8b5e3c);color:#fff;border:none;padding:13px 36px;border-radius:25px;font-size:15px;font-weight:600;cursor:pointer;letter-spacing:0.5px;box-shadow:0 4px 16px rgba(139,94,60,0.25);transition:all 0.3s;">
+    分析我的声音 →
+</button>
+<button onclick="retryRecording()"
+style="background:none;border:1px solid #ccc;color:var(--text-light);padding:10px 28px;border-radius:25px;font-size:14px;cursor:pointer;margin-left:10px;transition:all 0.3s;">
+重新录制
+</button>
+</div>
+
+<!-- 错误提示 -->
+<div id="errorMsg" style="display:none;text-align:center;color:#d44;font-size:13px;margin-top:12px;"></div>
+</div>
+</div>
+
+<!-- ========== 第3页：分析中 ========== -->
+<div class="page" id="pageAnalyzing">
+    <div class="card text-center">
+        <div style="font-size:60px;animation:spinSlow 3s linear infinite;margin-bottom:20px;">🌬️</div>
+        <h3 style="font-family:'Noto Serif SC',serif;font-size:22px;font-weight:700;margin-bottom:12px;">
+            正在分析你的声音...
+        </h3>
+        <div class="progress-bar" style="margin:20px 0;">
+            <div id="analyzeProgress" class="fill" style="width:0%;"></div>
+        </div>
+        <div id="analyzeStep" style="font-size:13px;color:var(--text-light);margin-top:8px;">
+            提取音高特征...
+        </div>
+    </div>
+</div>
+
+<!-- ========== 第4页：结果页 ========== -->
+<div class="page" id="pageResult">
+    <div class="card text-center" id="resultCard">
+        <!-- 动态填充 -->
+    </div>
+    <div style="text-align:center;margin-top:20px;display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+        <button onclick="retryTest()"
+        style="background:linear-gradient(135deg,#c47b4a,#8b5e3c);color:#fff;border:none;padding:13px 32px;border-radius:25px;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 16px rgba(139,94,60,0.25);transition:all 0.3s;">
+        重新测试
+    </button>
+    <button onclick="shareResult()"
+    style="background:white;border:1px solid #ddd;color:var(--text);padding:13px 32px;border-radius:25px;font-size:15px;cursor:pointer;transition:all 0.3s;">
+    📤 分享结果
+</button>
+<button onclick="goHome()"
+style="background:none;border:none;color:var(--text-light);padding:13px 20px;font-size:14px;cursor:pointer;">
+返回首页
+</button>
+</div>
+</div>
+
+</div>
+
+<script>
+    // ==================== 数据定义 ====================
+
+    // 24 种味道类型完整数据
+    const scentProfiles = [
+        { id: 1, name: '雨后泥土的气息', nickname: '会呼吸的，就是好的',
+            scentDesc: '暴雨初歇，湿漉漉的空气里翻滚着泥土的气息',
+            soundChar: '沉稳、空间感、干净', suitable: '自然纪录片配音', emoji: '🌧️',
+            color: '#6B8E7B', vector: { pitch: 0.30, speed: 0.30, energy: 0.30, clarity: 0.85,
+                warmth: 0.60 } },
+        { id: 2, name: '晒过的被子味', nickname: '供暖吗，这边太阳',
+            scentDesc: '太阳烘烤后棉织物的温暖干燥香气，给人足够的安心感', soundChar: '温暖、柔和、平稳',
+            suitable: '睡前故事、助眠引导', emoji: '☀️', color: '#F5DEB3',
+            vector: { pitch: 0.40, speed: 0.25, energy: 0.20, clarity: 0.70, warmth: 0.90 } },
+        { id: 3, name: '旧书纸张味', nickname: '知识分子，绝无虚言', scentDesc: '泛黄纸张的木质香，混合油墨和灰尘的复古气息',
+            soundChar: '沙沙质感、略带颗粒感', suitable: '历史解说、文学朗读', emoji: '📖', color: '#C4A882',
+            vector: { pitch: 0.45, speed: 0.40, energy: 0.35, clarity: 0.30, warmth: 0.55 } },
+        { id: 4, name: '生命力旺盛的青草味', nickname: '可可爱爱，有头有脑',
+            scentDesc: '草茎断裂瞬间迸发的强烈青绿汁液味，生机勃勃', soundChar: '清脆、高音、有穿透力',
+            suitable: '活力Vlog、运动解说', emoji: '🌿', color: '#7CBA3D',
+            vector: { pitch: 0.85, speed: 0.70, energy: 0.75, clarity: 0.90, warmth: 0.50 } },
+        { id: 5, name: '柠檬气泡水', nickname: '五彩斑斓的透明气泡', scentDesc: '柠檬皮的清冽酸香，混合苏打气泡，冰凉清爽',
+            soundChar: '清脆、明亮、活泼', suitable: '广告配音', emoji: '🍋', color: '#FFE135',
+            vector: { pitch: 0.80, speed: 0.75, energy: 0.80, clarity: 0.90, warmth: 0.35 } },
+        { id: 6, name: '烘焙咖啡豆', nickname: '一里挑一的灵魂',
+            scentDesc: '咖啡豆在高温下释放的焦香、果酸和坚果油脂的浓郁复合香气', soundChar: '醇厚、温暖',
+            suitable: '深夜电台、知识分享', emoji: '☕', color: '#6F4E37',
+            vector: { pitch: 0.25, speed: 0.20, energy: 0.25, clarity: 0.60, warmth: 0.95 } },
+        { id: 7, name: '杀菌消毒水', nickname: '我就是规矩', scentDesc: '精心设计过的实验室中，地面反着冷光，四周一层不染',
+            soundChar: '冷静、清晰、秩序感', suitable: '清晰指令、科技播客', emoji: '🧪', color: '#C8DCE8',
+            vector: { pitch: 0.50, speed: 0.45, energy: 0.20, clarity: 0.95, warmth: 0.10 } },
+        { id: 8, name: '沸腾的香辣火锅味', nickname: '纯添加无天然',
+            scentDesc: '沸腾的热锅中央，数种食材在高温下释放出浓郁香味，层次感在鼻尖萦绕', soundChar: '热闹、丰富、层次感',
+            suitable: '多人聊天、美食节目', emoji: '🍲', color: '#D4380D',
+            vector: { pitch: 0.50, speed: 0.70, energy: 0.85, clarity: 0.50, warmth: 0.90 } },
+        { id: 9, name: '刚拆封的电子产品味', nickname: '人机', scentDesc: '新拆封塑料、电路板、金属散热片的独特科技香',
+            soundChar: '干净、冰冷、正式', suitable: '科技测评、产品发布', emoji: '💻', color: '#4A4A4A',
+            vector: { pitch: 0.55, speed: 0.50, energy: 0.35, clarity: 0.90, warmth: 0.05 } },
+        { id: 10, name: '古巷里书店的旧书架', nickname: '学到老就能学到老',
+            scentDesc: '陈年木材、旧书、灰尘和安静空气混合的沉稳气味', soundChar: '低沉、平稳、故事感',
+            suitable: '学术讲座、历史叙事', emoji: '🪵', color: '#8B7355',
+            vector: { pitch: 0.20, speed: 0.25, energy: 0.20, clarity: 0.35, warmth: 0.60 } },
+        { id: 11, name: '夏夜烧烤摊', nickname: '人间理想', scentDesc: '炭火烟熏、孜然辣椒面、油脂滴落的焦香，热闹市井',
+            soundChar: '活力、平易近人', suitable: '现场报道、生活纪实', emoji: '🍢', color: '#FF6B35',
+            vector: { pitch: 0.55, speed: 0.70, energy: 0.80, clarity: 0.50, warmth: 0.85 } },
+        { id: 12, name: '洁白的初雪', nickname: '神', scentDesc: '一阵清澈的寒意，从鼻腔直抵眉心，像是对空气本身的净化',
+            soundChar: '清澈、纯净、空灵', suitable: '诗歌朗诵、安静独白', emoji: '❄️', color: '#E8F0F8',
+            vector: { pitch: 0.80, speed: 0.30, energy: 0.15, clarity: 0.95, warmth: 0.15 } },
+        { id: 13, name: '冬日猫咖', nickname: '嘻嘻，小猫咪', scentDesc: '闲暇时走进的猫咖，舒适的温度，暖呼呼的小猫',
+            soundChar: '柔软、温暖', suitable: '宠物内容', emoji: '🐱', color: '#D4A574',
+            vector: { pitch: 0.35, speed: 0.30, energy: 0.20, clarity: 0.55, warmth: 0.90 } },
+        { id: 14, name: '地下车库', nickname: '没酒没故事', scentDesc: '潮湿混凝土、机油、灰尘和封闭空间特有的气息',
+            soundChar: '低沉、自带混响', suitable: '悬疑故事、怀旧回忆', emoji: '🚗', color: '#708090',
+            vector: { pitch: 0.15, speed: 0.35, energy: 0.40, clarity: 0.20, warmth: 0.20 } },
+        { id: 15, name: '中药房', nickname: '几点了还不睡',
+            scentDesc: '上百种草药混合的复杂苦香，有甘草的甜，也有黄连的苦', soundChar: '复杂、理性、层次',
+            suitable: '哲理探讨、传统文化', emoji: '🌿', color: '#5D4037',
+            vector: { pitch: 0.45, speed: 0.40, energy: 0.40, clarity: 0.40, warmth: 0.50 } },
+        { id: 16, name: '电影院爆米花', nickname: '所有人，多喝热水',
+            scentDesc: '滚烫的焦糖甜、烘烤玉米香、黄油奶脂味，简单直接充满幸福感', soundChar: '自然、代入感',
+            suitable: '娱乐播报、喜剧解说', emoji: '🍿', color: '#FFD700',
+            vector: { pitch: 0.50, speed: 0.55, energy: 0.60, clarity: 0.60, warmth: 0.70 } },
+        { id: 17, name: '梅雨季节', nickname: '人，怎可阴暗爬行', scentDesc: '潮湿的环境，阴冷的房间，连绵的细雨',
+            soundChar: '沉闷、潮湿、缺乏活力', suitable: '情感语录', emoji: '🌧️', color: '#7B8FA1',
+            vector: { pitch: 0.15, speed: 0.20, energy: 0.10, clarity: 0.20, warmth: 0.40 } },
+        { id: 18, name: '烈酒', nickname: '没醉，只是通宵了', scentDesc: '带有强烈冲击力的白酒或威士忌，刺激但上头',
+            soundChar: '热情、冲击力', suitable: '激情解说、动作片预告', emoji: '🥃', color: '#8B0000',
+            vector: { pitch: 0.55, speed: 0.75, energy: 0.95, clarity: 0.60, warmth: 0.60 } },
+        { id: 19, name: '篝火', nickname: '八卦我先听', scentDesc: '木材燃烧的烟熏味、火星迸发的焦香、夜晚的星空',
+            soundChar: '娓娓道来、引人入胜', suitable: '露营故事、冒险叙事', emoji: '🔥', color: '#FF4500',
+            vector: { pitch: 0.35, speed: 0.30, energy: 0.50, clarity: 0.50, warmth: 0.85 } },
+        { id: 20, name: '剥开的橘子', nickname: '出行必备良药',
+            scentDesc: '剥开一颗新鲜饱满的橘子，从橘皮中散发出的清新香气，清爽提神', soundChar: '明亮、清脆、爆发力',
+            suitable: '清晨播客、活力喊麦', emoji: '🍊', color: '#FF8C00',
+            vector: { pitch: 0.85, speed: 0.80, energy: 0.85, clarity: 0.90, warmth: 0.40 } },
+        { id: 21, name: '理发店', nickname: '托尼老师我睡不着', scentDesc: '洗发水、染发剂、发胶和吹风机热风混合的化学香气',
+            soundChar: '精致、高级感、可塑性', suitable: '时尚资讯', emoji: '💇', color: '#C0C0C0',
+            vector: { pitch: 0.55, speed: 0.50, energy: 0.45, clarity: 0.80, warmth: 0.25 } },
+        { id: 22, name: '寺庙香火', nickname: '修仙也得排队', scentDesc: '线香燃烧的檀木沉香、烛火味和肃穆的空气，神圣不可亵渎',
+            soundChar: '肃穆、沉静、悠远', suitable: '冥想引导、文化解说', emoji: '🛕', color: '#B8860B',
+            vector: { pitch: 0.30, speed: 0.20, energy: 0.15, clarity: 0.60, warmth: 0.35 } },
+        { id: 23, name: '课间的学校操场', nickname: '年轻就是好',
+            scentDesc: '青春洋溢，活力满满，充满能量，不断蒸腾上升向外扩散的生命力', soundChar: '活力、年轻、朝气蓬勃',
+            suitable: '健身指导、励志演讲', emoji: '🏃', color: '#FF6B6B',
+            vector: { pitch: 0.80, speed: 0.80, energy: 0.90, clarity: 0.70, warmth: 0.60 } },
+        { id: 24, name: '冰箱冷藏室', nickname: '不领鸡蛋，谢谢', scentDesc: '低温环境下的冰冷空气，混合着各种食物若隐若现的味道',
+            soundChar: '理性、冷静、清晰', suitable: '理性分析、科普讲解', emoji: '🧊', color: '#B0D8E8',
+            vector: { pitch: 0.50, speed: 0.40, energy: 0.20, clarity: 0.90, warmth: 0.05 } },
+    ];
+
+    // 测试文本池（公版：唐诗宋词 + 经典古籍）
+    const testTexts = [
+        { text: '床前明月光，疑是地上霜。举头望明月，低头思故乡。', author: '—— 李白《静夜思》' },
+        { text: '国破山河在，城春草木深。感时花溅泪，恨别鸟惊心。', author: '—— 杜甫《春望》' },
+        { text: '空山新雨后，天气晚来秋。明月松间照，清泉石上流。', author: '—— 王维《山居秋暝》' },
+        { text: '明月几时有？把酒问青天。不知天上宫阙，今夕是何年。', author: '—— 苏轼《水调歌头》' },
+        { text: '离离原上草，一岁一枯荣。野火烧不尽，春风吹又生。', author: '—— 白居易《赋得古原草送别》' },
+        { text: '关关雎鸠，在河之洲。窈窕淑女，君子好逑。', author: '—— 《诗经·关雎》' },
+        { text: '种豆南山下，草盛豆苗稀。晨兴理荒秽，带月荷锄归。', author: '—— 陶渊明《归园田居》' },
+        { text: '昨夜雨疏风骤，浓睡不消残酒。试问卷帘人，却道海棠依旧。', author: '—— 李清照《如梦令》' },
+        { text: '千山鸟飞绝，万径人踪灭。孤舟蓑笠翁，独钓寒江雪。', author: '—— 柳宗元《江雪》' },
+        { text: '白日依山尽，黄河入海流。欲穷千里目，更上一层楼。', author: '—— 王之涣《登鹳雀楼》' },
+    ];
+
+    // ==================== 全局状态 ====================
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let audioContext = null;
+    let audioStream = null;
+    let isRecording = false;
+    let recordingStartTime = 0;
+    let timerInterval = null;
+    let analyserNode = null;
+    let waveformInterval = null;
+    let currentMatch = null;
+    let recordingBlob = null;
+
+    // ==================== DOM 引用 ====================
+    const pageHome = document.getElementById('pageHome');
+    const pageRecord = document.getElementById('pageRecord');
+    const pageAnalyzing = document.getElementById('pageAnalyzing');
+    const pageResult = document.getElementById('pageResult');
+    const recordButton = document.getElementById('recordButton');
+    const recordHint = document.getElementById('recordHint');
+    const waveformContainer = document.getElementById('waveformContainer');
+    const timerDisplay = document.getElementById('timerDisplay');
+    const actionButtons = document.getElementById('actionButtons');
+    const errorMsg = document.getElementById('errorMsg');
+    const testTextContent = document.getElementById('testTextContent');
+    const testTextAuthor = document.getElementById('testTextAuthor');
+    const analyzeProgress = document.getElementById('analyzeProgress');
+    const analyzeStep = document.getElementById('analyzeStep');
+    const resultCard = document.getElementById('resultCard');
+
+    // ==================== 页面切换 ====================
+    function showPage(page) {
+        [pageHome, pageRecord, pageAnalyzing, pageResult].forEach(p => p.classList.remove(
+        'active'));
+        page.classList.add('active');
+        // 触发重排以使动画生效
+        page.style.animation = 'none';
+        page.offsetHeight;
+        page.style.animation = 'fadeSlideIn 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+    }
+
+    function goHome() {
+        cleanupRecording();
+        showPage(pageHome);
+    }
+
+    function goToRecord() {
+        showPage(pageRecord);
+        resetRecordUI();
+        pickRandomText();
+        requestMicrophone();
+    }
+
+    function pickRandomText() {
+        const idx = Math.floor(Math.random() * testTexts.length);
+        const chosen = testTexts[idx];
+        testTextContent.textContent = chosen.text;
+        testTextAuthor.textContent = chosen.author;
+    }
+
+    function resetRecordUI() {
+        recordButton.classList.remove('recording');
+        recordButton.querySelector('.icon-mic').textContent = '🎙️';
+        recordHint.textContent = '点击开始录音';
+        recordHint.style.color = 'var(--text-light)';
+        waveformContainer.style.display = 'none';
+        waveformContainer.innerHTML = '';
+        timerDisplay.style.display = 'none';
+        timerDisplay.textContent = '00:00';
+        actionButtons.style.display = 'none';
+        errorMsg.style.display = 'none';
+        isRecording = false;
+        audioChunks = [];
+        recordingBlob = null;
+    }
+
+    // ==================== 麦克风 ====================
+    async function requestMicrophone() {
+        try {
+            audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            audioContext = new(window.AudioContext || window.webkitAudioContext)();
+            const source = audioContext.createMediaStreamSource(audioStream);
+            analyserNode = audioContext.createAnalyser();
+            analyserNode.fftSize = 256;
+            analyserNode.smoothingTimeConstant = 0.7;
+            source.connect(analyserNode);
+            errorMsg.style.display = 'none';
+        } catch (err) {
+            console.error('麦克风错误:', err);
+            errorMsg.style.display = 'block';
+            errorMsg.textContent = '⚠️ 无法访问麦克风，请检查浏览器权限设置后刷新页面';
+        }
+    }
+
+    // ==================== 录音 ====================
+    function toggleRecording() {
+        if (isRecording) {
+            stopRecording();
+        } else {
+            startRecording();
+        }
+    }
+
+    function startRecording() {
+        if (!audioStream) {
+            requestMicrophone().then(() => {
+                if (audioStream) doStart();
+            });
+            return;
+        }
+        doStart();
+    }
+
+    function doStart() {
+        audioChunks = [];
+        recordingBlob = null;
+        try {
+            mediaRecorder = new MediaRecorder(audioStream, { mimeType: 'audio/webm;codecs=opus' });
+        } catch (e) {
+            mediaRecorder = new MediaRecorder(audioStream);
+        }
+
+        mediaRecorder.ondataavailable = (e) => {
+            if (e.data.size > 0) audioChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+            recordingBlob = new Blob(audioChunks, { type: 'audio/webm' });
+            actionButtons.style.display = 'block';
+            recordHint.textContent = '录制完成！点击下方按钮分析';
+            recordHint.style.color = 'var(--accent)';
+            stopWaveform();
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        recordingStartTime = Date.now();
+
+        recordButton.classList.add('recording');
+        recordButton.querySelector('.icon-mic').textContent = '🔴';
+        recordHint.textContent = '正在录音...朗读上方诗文';
+        recordHint.style.color = '#e05a3a';
+        actionButtons.style.display = 'none';
+        errorMsg.style.display = 'none';
+
+        startTimer();
+        startWaveform();
+    }
+
+    function stopRecording() {
+        if (mediaRecorder && mediaRecorder.state === 'recording') {
+            mediaRecorder.stop();
+        }
+        isRecording = false;
+        recordButton.classList.remove('recording');
+        recordButton.querySelector('.icon-mic').textContent = '🎙️';
+        stopTimer();
+    }
+
+    function retryRecording() {
+        resetRecordUI();
+        pickRandomText();
+        audioChunks = [];
+        recordingBlob = null;
+    }
+
+    // ==================== 计时器 ====================
+    function startTimer() {
+        timerDisplay.style.display = 'block';
+        timerInterval = setInterval(() => {
+            const elapsed = Math.floor((Date.now() - recordingStartTime) / 1000);
+            const min = String(Math.floor(elapsed / 60)).padStart(2, '0');
+            const sec = String(elapsed % 60).padStart(2, '0');
+            timerDisplay.textContent = `${min}:${sec}`;
+        }, 200);
+    }
+
+    function stopTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        timerInterval = null;
+    }
+
+    // ==================== 波形 ====================
+    function startWaveform() {
+        waveformContainer.style.display = 'flex';
+        waveformContainer.innerHTML = '';
+        for (let i = 0; i < 30; i++) {
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            bar.style.height = '4px';
+            waveformContainer.appendChild(bar);
+        }
+        waveformInterval = setInterval(() => {
+            if (!analyserNode) return;
+            const dataArray = new Uint8Array(analyserNode.frequencyBinCount);
+            analyserNode.getByteFrequencyData(dataArray);
+            const bars = waveformContainer.querySelectorAll('.bar');
+            const step = Math.floor(dataArray.length / bars.length);
+            bars.forEach((bar, i) => {
+                const val = dataArray[i * step] / 255;
+                const h = Math.max(4, val * 56);
+                bar.style.height = h + 'px';
+                bar.style.backgroundColor = val > 0.6 ? 'var(--accent)' : val > 0.3 ?
+                    '#d4a574' : '#c9b99a';
+            });
+        }, 80);
+    }
+
+    function stopWaveform() {
+        if (waveformInterval) clearInterval(waveformInterval);
+        waveformInterval = null;
+        const bars = waveformContainer.querySelectorAll('.bar');
+        bars.forEach(b => { b.style.height = '4px';
+            b.style.backgroundColor = '#c9b99a'; });
+    }
+
+    // ==================== 清理 ====================
+    function cleanupRecording() {
+        stopRecording();
+        stopTimer();
+        stopWaveform();
+        if (audioStream) {
+            audioStream.getTracks().forEach(t => t.stop());
+            audioStream = null;
+        }
+        if (audioContext && audioContext.state !== 'closed') {
+            audioContext.close();
+            audioContext = null;
+        }
+        analyserNode = null;
+        mediaRecorder = null;
+        audioChunks = [];
+        recordingBlob = null;
+        isRecording = false;
+        resetRecordUI();
+    }
+
+    // ==================== 分析 ====================
+    async function startAnalysis() {
+        if (!recordingBlob) {
+            errorMsg.style.display = 'block';
+            errorMsg.textContent = '请先录制声音';
+            return;
+        }
+        if (recordingBlob.size < 1000) {
+            errorMsg.style.display = 'block';
+            errorMsg.textContent = '录音太短，请至少朗读完诗文后再停止';
+            return;
+        }
+
+        showPage(pageAnalyzing);
+        analyzeProgress.style.width = '0%';
+        analyzeStep.textContent = '准备分析...';
+
+        // 模拟分析步骤（实际特征提取很快，但给用户一个体验过程）
+        const steps = [
+            { progress: 15, text: '提取音高特征...', delay: 500 },
+            { progress: 35, text: '分析语速节奏...', delay: 600 },
+            { progress: 55, text: '计算声音能量分布...', delay: 500 },
+            { progress: 75, text: '检测音色清晰度...', delay: 600 },
+            { progress: 90, text: '匹配24种味道数据库...', delay: 500 },
+        ];
+
+        // 同时开始真正的音频分析
+        const analysisPromise = analyzeAudio(recordingBlob);
+
+        for (const step of steps) {
+            await new Promise(r => setTimeout(r, step.delay));
+            analyzeProgress.style.width = step.progress + '%';
+            analyzeStep.textContent = step.text;
+        }
+
+        // 等待真实分析完成
+        const features = await analysisPromise;
+        const match = findBestMatch(features);
+        currentMatch = match;
+
+        analyzeProgress.style.width = '100%';
+        analyzeStep.textContent = '匹配完成！';
+
+        await new Promise(r => setTimeout(r, 400));
+        showResult(match);
+    }
+
+    async function analyzeAudio(blob) {
+        // 创建新的 AudioContext 用于解码
+        const ctx = new(window.AudioContext || window.webkitAudioContext)();
+        const arrayBuffer = await blob.arrayBuffer();
+        const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+        const data = audioBuffer.getChannelData(0);
+        const sampleRate = audioBuffer.sampleRate;
+
+        const features = {
+            rms: calcRMS(data),
+            rmsVariance: calcRMSVariance(data, sampleRate),
+            spectralCentroid: calcSpectralCentroid(data, sampleRate),
+            zeroCrossingRate: calcZCR(data),
+            approxPitch: calcApproxPitch(data, sampleRate),
+            silenceRatio: calcSilenceRatio(data),
+            energyBurstRate: calcEnergyBurstRate(data, sampleRate),
+        };
+
+        ctx.close();
+        return features;
+    }
+
+    function calcRMS(data) {
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        return Math.sqrt(sum / data.length);
+    }
+
+    function calcRMSVariance(data, sampleRate) {
+        const windowSize = Math.floor(sampleRate * 0.1);
+        const rmsValues = [];
+        for (let i = 0; i < data.length; i += windowSize) {
+            const chunk = data.slice(i, Math.min(i + windowSize, data.length));
+            let sum = 0;
+            for (let j = 0; j < chunk.length; j++) sum += chunk[j] * chunk[j];
+            rmsValues.push(Math.sqrt(sum / chunk.length));
+        }
+        if (rmsValues.length < 2) return 0;
+        const mean = rmsValues.reduce((a, b) => a + b, 0) / rmsValues.length;
+        const variance = rmsValues.reduce((a, b) => a + (b - mean) ** 2, 0) / rmsValues.length;
+        return Math.sqrt(variance);
+    }
+
+    function calcSpectralCentroid(data, sampleRate) {
+        const fftSize = 2048;
+        let totalWeighted = 0;
+        let totalMagnitude = 0;
+        const numFrames = Math.floor(data.length / fftSize);
+
+        for (let f = 0; f < Math.min(numFrames, 30); f++) {
+            const start = f * fftSize;
+            const frame = data.slice(start, start + fftSize);
+            // 简单 FFT 近似：用带通能量估计
+            const N = frame.length;
+            for (let k = 1; k < N / 2; k++) {
+                const freq = (k * sampleRate) / N;
+                const magnitude = Math.abs(frame[k * 2] || 0);
+                totalWeighted += freq * magnitude;
+                totalMagnitude += magnitude;
+            }
+        }
+        return totalMagnitude > 0 ? totalWeighted / totalMagnitude : 0;
+    }
+
+    function calcZCR(data) {
+        let crossings = 0;
+        for (let i = 1; i < data.length; i++) {
+            if ((data[i] >= 0 && data[i - 1] < 0) || (data[i] < 0 && data[i - 1] >= 0)) {
+                crossings++;
+            }
+        }
+        return crossings / data.length;
+    }
+
+    function calcApproxPitch(data, sampleRate) {
+        // 简化自相关 pitch detection
+        const minLag = Math.floor(sampleRate / 400);
+        const maxLag = Math.floor(sampleRate / 80);
+        const frameSize = Math.min(data.length, sampleRate * 0.5);
+        let bestCorr = -Infinity;
+        let bestLag = minLag;
+
+        for (let lag = minLag; lag < maxLag; lag++) {
+            let corr = 0;
+            for (let i = 0; i < frameSize - lag; i++) {
+                corr += data[i] * data[i + lag];
+            }
+            if (corr > bestCorr) {
+                bestCorr = corr;
+                bestLag = lag;
+            }
+        }
+        return bestLag > 0 ? sampleRate / bestLag : 0;
+    }
+
+    function calcSilenceRatio(data) {
+        const threshold = 0.01;
+        let silent = 0;
+        const windowSize = 256;
+        for (let i = 0; i < data.length; i += windowSize) {
+            const chunk = data.slice(i, Math.min(i + windowSize, data.length));
+            let sum = 0;
+            for (let j = 0; j < chunk.length; j++) sum += Math.abs(chunk[j]);
+            if (sum / chunk.length < threshold) silent++;
+        }
+        return silent / Math.max(1, Math.floor(data.length / windowSize));
+    }
+
+    function calcEnergyBurstRate(data, sampleRate) {
+        const windowSize = Math.floor(sampleRate * 0.05);
+        const rmsValues = [];
+        for (let i = 0; i < data.length; i += windowSize) {
+            const chunk = data.slice(i, Math.min(i + windowSize, data.length));
+            let sum = 0;
+            for (let j = 0; j < chunk.length; j++) sum += chunk[j] * chunk[j];
+            rmsValues.push(Math.sqrt(sum / chunk.length));
+        }
+        if (rmsValues.length < 3) return 0;
+        const mean = rmsValues.reduce((a, b) => a + b, 0) / rmsValues.length;
+        let bursts = 0;
+        for (let i = 1; i < rmsValues.length; i++) {
+            if (rmsValues[i] > mean * 1.8 && rmsValues[i - 1] <= mean * 1.8) bursts++;
+        }
+        return bursts / (data.length / sampleRate);
+    }
+
+    function normalizeFeatures(raw) {
+        // 将原始特征映射到 0-1 范围
+        const pitch = Math.min(1, Math.max(0, (raw.approxPitch - 80) / 320));
+        const energy = Math.min(1, Math.max(0, raw.rms * 8));
+        const clarity = Math.min(1, Math.max(0, 1 - raw.rmsVariance * 6));
+        const speed = Math.min(1, Math.max(0, raw.energyBurstRate * 0.8));
+        const warmth = Math.min(1, Math.max(0, 1 - raw.zeroCrossingRate * 2.5));
+
+        return { pitch, speed, energy, clarity, warmth };
+    }
+
+    function cosineSimilarity(a, b) {
+        const keys = ['pitch', 'speed', 'energy', 'clarity', 'warmth'];
+        let dot = 0,
+            normA = 0,
+            normB = 0;
+        for (const k of keys) {
+            dot += a[k] * b[k];
+            normA += a[k] * a[k];
+            normB += b[k] * b[k];
+        }
+        if (normA === 0 || normB === 0) return 0;
+        return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+    }
+
+    function findBestMatch(rawFeatures) {
+    const userVec = normalizeFeatures(rawFeatures);
+    let bestScore = -Infinity;
+    let bestMatch = scentProfiles[0];
+    const allScores = [];
+
+    for (const profile of scentProfiles) {
+        const score = cosineSimilarity(userVec, profile.vector);
+        allScores.push({ profile, score });
+        if (score > bestScore) {
+            bestScore = score;
+            bestMatch = profile;
+        }
+    }
+
+    // 直接返回分数最高的结果
+    allScores.sort((a, b) => b.score - a.score);
+    const top3 = allScores.slice(0, 3);
+    return { 
+        ...bestMatch, 
+        matchScore: (bestScore * 100).toFixed(1), 
+        topMatches: top3.map(x => ({ 
+            name: x.profile.name, 
+            emoji: x.profile.emoji, 
+            score: (x.score * 100).toFixed(1) 
+        })) 
+    };
+}
+
+    // ==================== 结果展示 ====================
+    function showResult(match) {
+        const emoji = match.emoji;
+        const name = match.name;
+        const nickname = match.nickname;
+        const scentDesc = match.scentDesc;
+        const soundChar = match.soundChar;
+        const suitable = match.suitable;
+        const score = match.matchScore;
+        const topMatches = match.topMatches || [];
+
+        // 声音特征标签
+        const charTags = soundChar.split('、').map(c => c.trim());
+        const tagHTML = charTags.map(t => {
+            let cls = 'tag-mixed';
+            if (['温暖', '柔和', '醇厚', '热闹', '活力', '热情', '柔软', '娓娓道来', '朝气蓬勃'].includes(t))
+                cls = 'tag-warm';
+            if (['干净', '冰冷', '冷静', '清澈', '空灵', '理性', '沉闷', '肃穆', '清晰', '正式', '精致'].includes(
+                t)) cls = 'tag-cold';
+            return `<span class="tag ${cls}">${t}</span>`;
+        }).join('');
+
+        resultCard.innerHTML = `
+        <div class="result-icon">${emoji}</div>
+        <div style="font-size:12px;color:var(--text-light);margin-top:4px;letter-spacing:1px;">你的声音是</div>
+        <h2 style="font-family:'Noto Serif SC',serif;font-size:26px;font-weight:900;margin:6px 0;color:var(--text);">
+          ${name}
+        </h2>
+        <div style="font-size:14px;color:var(--accent);font-weight:500;margin-bottom:12px;">
+          「${nickname}」
+        </div>
+        <div style="background:linear-gradient(135deg,#fdfaf5,#f8f0e5);border-radius:14px;padding:18px;margin-bottom:14px;text-align:left;">
+          <div style="font-size:11px;color:var(--text-light);margin-bottom:6px;letter-spacing:0.5px;">👃 气味描述</div>
+          <div style="font-size:14px;line-height:1.7;color:var(--text);">${scentDesc}</div>
+        </div>
+        <div style="margin-bottom:14px;">
+          <div style="font-size:11px;color:var(--text-light);margin-bottom:8px;letter-spacing:0.5px;">🔊 声音特征</div>
+          <div>${tagHTML}</div>
+        </div>
+        <div style="background:linear-gradient(135deg,#faf7f2,#f5f0e8);border-radius:14px;padding:16px;margin-bottom:8px;">
+          <div style="font-size:11px;color:var(--text-light);margin-bottom:4px;letter-spacing:0.5px;">🎯 适合的声音类型</div>
+          <div style="font-size:15px;font-weight:600;color:var(--accent);">${suitable}</div>
+        </div>
+        <div style="font-size:28px;font-weight:900;color:var(--accent);margin-top:10px;">
+          匹配度 ${score}%
+        </div>
+        ${topMatches.length > 1 ? `
+        <div style="margin-top:12px;font-size:11px;color:var(--text-light);">
+          也接近：${topMatches.filter(t => t.name !== name).slice(0,2).map(t => t.emoji + ' ' + t.name + ' ' + t.score + '%').join(' · ')}
+        </div>` : ''}
+      `;
+
+        showPage(pageResult);
+        spawnConfetti();
+    }
+
+    function retryTest() {
+        cleanupRecording();
+        showPage(pageRecord);
+        resetRecordUI();
+        pickRandomText();
+        requestMicrophone();
+    }
+
+    function shareResult() {
+        if (!currentMatch) return;
+        const text =
+            `🎤 24味声 · 我的声音是「${currentMatch.name}」${currentMatch.emoji}\n\n"${currentMatch.nickname}"\n适合：${currentMatch.suitable}\n匹配度：${currentMatch.matchScore}%\n\n来测测你的声音味道→`;
+
+        if (navigator.share) {
+            navigator.share({ title: '24味声 - 声音测味', text: text }).catch(() => {});
+        } else {
+            navigator.clipboard.writeText(text).then(() => {
+                const toast = document.createElement('div');
+                toast.textContent = '✅ 已复制分享文案到剪贴板';
+                toast.style.cssText =
+                    'position:fixed;bottom:30px;left:50%;transform:translateX(-50%);background:#3d3226;color:#fff;padding:12px 24px;border-radius:25px;font-size:14px;z-index:200;animation:fadeSlideIn 0.3s ease;';
+                document.body.appendChild(toast);
+                setTimeout(() => toast.remove(), 2500);
+            }).catch(() => {});
+        }
+    }
+
+    // ==================== 彩带 ====================
+    function spawnConfetti() {
+        const emojis = ['🌧️', '☀️', '📖', '🌿', '🍋', '☕', '🧪', '🍲', '💻', '🪵', '🍢', '❄️', '🐱', '🚗', '🌿',
+            '🍿', '🌧️', '🥃', '🔥', '🍊', '💇', '🛕', '🏃', '🧊'
+        ];
+        for (let i = 0; i < 20; i++) {
+            setTimeout(() => {
+                const el = document.createElement('div');
+                el.className = 'confetti';
+                el.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                el.style.left = Math.random() * 100 + '%';
+                el.style.top = -(Math.random() * 40) + 'px';
+                el.style.animationDuration = (2.5 + Math.random() * 3) + 's';
+                el.style.fontSize = (18 + Math.random() * 24) + 'px';
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 4000);
+            }, i * 80);
+        }
+    }
+
+    // ==================== 背景粒子 ====================
+    function initParticles() {
+        const canvas = document.getElementById('particlesCanvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        const maxParticles = 35;
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        function createParticle() {
+            return {
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+                size: Math.random() * 4 + 1,
+                speedX: (Math.random() - 0.5) * 0.3,
+                speedY: (Math.random() - 0.5) * 0.3 - 0.2,
+                opacity: Math.random() * 0.35 + 0.08,
+                color: ['#c47b4a', '#d4a574', '#8b5e3c', '#b8a080', '#6B8E7B'][Math.floor(Math.random() *
+                    5)],
+            };
+        }
+
+        for (let i = 0; i < maxParticles; i++) particles.push(createParticle());
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            for (let p of particles) {
+                p.x += p.speedX;
+                p.y += p.speedY;
+                if (p.x < -10) p.x = canvas.width + 10;
+                if (p.x > canvas.width + 10) p.x = -10;
+                if (p.y < -10) p.y = canvas.height + 10;
+                if (p.y > canvas.height + 10) p.y = -10;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.opacity;
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+            requestAnimationFrame(animate);
+        }
+        animate();
+    }
+
+    // ==================== 初始化 ====================
+    function init() {
+        initParticles();
+        showPage(pageHome);
+        pickRandomText();
+    }
+
+    // 页面关闭时清理
+    window.addEventListener('beforeunload', () => {
+        cleanupRecording();
+    });
+
+    init();
+</script>
+</body>
+</html>
